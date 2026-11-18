@@ -6,16 +6,16 @@ from frappe.utils import flt
 
 # Item created by cen_downpayment_invoice: positive lines are down payments,
 # the negative line is the deduction added to the final invoice.
-DOWN_PAYMENT_ITEM = "DOWN-PAY"
+DOWN_PAYMENT_ITEM = "PROGRESS-PAY"
 
 
 def get_payment_stages(invoices):
 	"""Return {invoice: stage} for the given Sales Invoices.
 
 	cen_downpayment_invoice stores neither a stage nor a percentage, so both are derived from the
-	DOWN-PAY lines: a down payment invoice is (line amount / Sales Order total) percent, and an invoice
-	carrying a negative DOWN-PAY line is the final invoice that settles them. Invoices without a
-	DOWN-PAY line have no stage and are left out.
+	PROGRESS-PAY lines: a down payment invoice is (line amount / Sales Order total) percent, and an invoice
+	carrying a negative PROGRESS-PAY line is the final invoice that settles them. Invoices without a
+	PROGRESS-PAY line have no stage and are left out.
 	"""
 	if not invoices:
 		return {}
@@ -44,6 +44,6 @@ def get_payment_stages(invoices):
 		if invoice in final_invoices:
 			stages[invoice] = _("Final Invoice")
 		elif invoice in down_payment_percent:
-			stages[invoice] = _("{0}% Down Payment").format(f"{flt(down_payment_percent[invoice], 2):g}")
+			stages[invoice] = _("{0}% Progress Payment").format(f"{flt(down_payment_percent[invoice], 2):g}")
 
 	return stages
