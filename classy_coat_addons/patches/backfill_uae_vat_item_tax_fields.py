@@ -7,6 +7,12 @@ DOCTYPES = (
     ("Purchase Invoice", "Purchase Taxes and Charges"),
 )
 
+# Only these account heads are real VAT. Some invoices also carry other
+# charge_type="Actual" rows on the same tax table (DISCOUNT - CC, Discount
+# Received - CC, Round Off - CC) - those are not tax and must not be folded
+# into tax_amount alongside the real VAT.
+STANDARD_VAT_ACCOUNTS = ("VAT 5% - CC",)
+
 
 def execute(dry_run=False):
     """ERPNext's UAE regional tax calculation (erpnext.regional.united_arab_emirates.
@@ -28,6 +34,14 @@ def execute(dry_run=False):
     item on more than one line (the whole invoice's tax ends up repeated on each
     of those lines). We instead read doc._item_wise_tax_details directly and key
     by the item row's own name, so each line gets only its own share.
+
+    Also note: some invoices carry a Discount (or Round Off) row alongside the
+    VAT row, both charge_type="Actual". doc._item_wise_tax_details has one
+    entry per tax row per item, so without filtering by account_head, an
+    invoice's discount would get summed straight into the same tax_amount as
+    its VAT - e.g. VAT 5% - CC +1,500 and DISCOUNT - CC -10,800 on the same
+    line nets to -9,300, corrupting the UAE VAT 201 report's VAT figure for
+    that period. Only STANDARD_VAT_ACCOUNTS rows are counted as tax.
     """
     total_changed_items = 0
     total_changed_invoices = 0
@@ -66,6 +80,8 @@ def backfill_doctype(doctype, tax_table, dry_run):
 
         tax_amount_by_row = {}
         for entry in doc.get("_item_wise_tax_details") or []:
+            if entry.tax.account_head not in STANDARD_VAT_ACCOUNTS:
+                continue
             row_name = entry.item.name
             tax_amount_by_row[row_name] = tax_amount_by_row.get(row_name, 0.0) + flt(entry.amount)
 
